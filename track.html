@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Theo dõi đơn hàng · Pretty Pigs</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&family=IBM+Plex+Mono:wght@500;700&display=swap">
+<style>
+:root{--bg:#fbf7f8;--s:#fff;--sunk:#f3ecee;--line:#e7dde0;--ink:#1f2a2e;--mut:#6a7276;--acc:#c2416b;--teal:#1f6f73;--tealS:#e2f1f1;--warn:#a15c00;--warnS:#fff1dc;--bad:#b3261e;--badS:#fdecea}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Be Vietnam Pro",system-ui,sans-serif}
+.w{max-width:560px;margin:0 auto;padding:0 16px 40px}
+header{background:var(--s);border-bottom:1px solid var(--line)}header .w{padding-block:14px}
+h1{margin:0;font-size:18px;font-weight:800}h1 span{color:var(--acc)}
+.card{background:var(--s);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:14px}
+.eb{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin-bottom:8px}
+.big{font-size:20px;font-weight:800}.mut{color:var(--mut);font-size:13px}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+.steps{list-style:none;margin:14px 0 0;padding:0}
+.steps li{position:relative;padding:0 0 16px 28px}.steps li:last-child{padding-bottom:0}
+.steps li:before{content:"";position:absolute;left:5px;top:5px;width:12px;height:12px;border-radius:50%;background:var(--s);border:2px solid var(--line)}
+.steps li:not(:last-child):after{content:"";position:absolute;left:10px;top:20px;bottom:0;width:2px;background:var(--line)}
+.steps li.ok:before{background:var(--teal);border-color:var(--teal)}.steps li.ok:not(:last-child):after{background:var(--teal)}
+.steps li.now:before{background:var(--acc);border-color:var(--acc);box-shadow:0 0 0 4px #c2416b22}
+.steps li b{display:block;font-weight:600}.steps li:not(.ok):not(.now) b{color:var(--mut);font-weight:400}
+.it{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}.it:first-of-type{border-top:0;padding-top:0}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:4px 0}.kv.t{border-top:1px solid var(--line);margin-top:6px;padding-top:10px;font-weight:700}
+.due{color:var(--acc);font-weight:800}.paid{color:var(--teal);font-weight:700}
+.cp{border:1px solid var(--line);background:var(--sunk);border-radius:8px;padding:3px 8px;font:600 12px inherit;font-family:inherit;color:var(--ink);cursor:pointer;margin-left:6px}
+.ban{border-radius:10px;padding:10px 12px;margin-top:10px;font-size:14px}.ban.bad{background:var(--badS);color:var(--bad)}.ban.ok{background:var(--tealS);color:var(--teal)}
+.err{text-align:center;padding:40px 10px;color:var(--mut)}
+</style></head><body>
+<header><div class="w"><h1>Pretty Pigs <span>· Theo dõi đơn hàng</span></h1></div></header>
+<main class="w" id="app"><div class="err">Đang tải đơn hàng…</div></main>
+<script>
+const API='https://script.google.com/macros/s/AKfycbyHm--q-8fsDMc4ZSg67ZOfUiMyqWAwLKVuCvZ_XPuH_2er2RLI7em7FsbeFYbdKTtYnA/exec';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const vnd=n=>(Math.round(+n||0)).toLocaleString('vi-VN')+' ₫';
+const dd=s=>{const m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+'/'+m[2]+'/'+m[1]:''};
+const q=new URLSearchParams(location.search),code=(q.get('c')||'').trim(),k=(q.get('k')||'').trim();
+async function load(){
+  if(!code||!k){$('#app').innerHTML='<div class="err">Link theo dõi không đúng. Bạn nhắn shop để lấy lại link nhé.</div>';return}
+  let j;try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:'getTracking',args:[code,k]})});j=await r.json()}catch(e){j={ok:false,error:'Không kết nối được, bạn thử tải lại trang nhé.'}}
+  if(!j.ok){$('#app').innerHTML='<div class="err">'+esc(j.error)+'</div>';return}
+  render(j.data);
+}
+function render(o){
+  const ord=o.type==='Order',cancel=o.st==='Hủy',done=o.st==='Hoàn thành';
+  const shipped=!!o.out||done,arrived=ord?(!!o.h||shipped||o.st==='Hàng về'):true;
+  const steps=ord?[['Đã đặt hàng',dd(o.d),true],['Hàng đã về kho',dd(o.h),arrived],['Đã gửi hàng',dd(o.out),shipped]]
+                 :[['Đã đặt hàng',dd(o.d),true],['Đang chuẩn bị hàng','',true],['Đã gửi hàng',dd(o.out),shipped]];
+  const cur=steps.findIndex(s=>!s[2]);
+  const head=cancel?'Đơn đã hủy':shipped?'Đã gửi hàng':ord?(arrived?'Hàng đã về, đang chuẩn bị gửi':'Đang chờ hàng về'):'Đang chuẩn bị hàng';
+  const sub=cancel?'':shipped?(o.ship?'Bạn tra cứu hành trình với đơn vị vận chuyển bằng mã vận đơn bên dưới.':'Shop đã gửi hàng cho bạn.'):ord&&!arrived?'Hàng order từ Mỹ, shop sẽ báo khi hàng về.':'Shop sẽ gửi hàng sớm.';
+  const fee=+o.fee||0,tot=(+o.tot||0)+fee,paid=o.paid==null?null:+o.paid||0,left=paid==null?0:Math.max(0,tot-paid);
+  $('#app').innerHTML=`
+  <div class="card"><div class="eb">Trạng thái đơn hàng</div>
+    <div class="big">${esc(head)}</div>${sub?`<div class="mut">${esc(sub)}</div>`:''}
+    ${cancel?'<div class="ban bad">Đơn này đã hủy. Nếu có thắc mắc bạn nhắn shop nhé.</div>':`<ol class="steps">${steps.map((s,i)=>`<li class="${s[2]?'ok':i===cur?'now':''}"><b>${esc(s[0])}</b>${s[1]?`<span class="mut">${s[1]}</span>`:''}</li>`).join('')}</ol>`}
+  </div>
+  <div class="card"><div class="eb">Đơn hàng (${o.lines.length})</div>
+    ${o.lines.map(l=>`<div class="it"><div>${esc(l[0])}${l[1]?`<div class="mut">${esc(l[1])}</div>`:''}<div class="mut">Số lượng: ${l[2]}</div></div><div style="white-space:nowrap;font-weight:600">${l[3]?vnd(l[3]):''}</div></div>`).join('')}
+  </div>
+  <div class="card"><div class="eb">Chi tiết thanh toán</div>
+    <div class="kv"><span>Tiền hàng</span><span>${vnd(o.tot)}</span></div>
+    ${fee?`<div class="kv"><span>Phí vận chuyển</span><span>${vnd(fee)}</span></div>`:''}
+    <div class="kv t"><span>Tổng</span><span>${vnd(tot)}</span></div>
+    ${paid==null?'':`<div class="kv"><span>Đã thanh toán</span><span class="paid">${paid?'-'+vnd(paid):vnd(0)}</span></div>
+    <div class="kv"><span>Còn lại</span><span class="${left?'due':'paid'}">${vnd(left)}</span></div>`}
+  </div>
+  <div class="card"><div class="eb">Thông tin đơn hàng</div>
+    <div class="kv"><span class="mut">Mã đơn</span><span class="mono">${esc(o.code)}</span></div>
+    ${o.cust?`<div class="kv"><span class="mut">Khách hàng</span><span>${esc(o.cust)}</span></div>`:''}
+    <div class="kv"><span class="mut">Ngày đặt</span><span>${dd(o.d)}</span></div>
+    ${o.dvvc?`<div class="kv"><span class="mut">Đơn vị vận chuyển</span><span>${esc(o.dvvc)}</span></div>`:''}
+    ${o.ship?`<div class="kv"><span class="mut">Mã vận đơn</span><span><span class="mono">${esc(o.ship)}</span><button class="cp" id="cp">Chép</button></span></div>`:''}
+  </div>`;
+  const b=$('#cp');if(b)b.onclick=async()=>{try{await navigator.clipboard.writeText(o.ship)}catch(e){}b.textContent='Đã chép'};
+}
+load();
+</script>
+</body></html>
